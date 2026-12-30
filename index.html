@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="en-GB">
 <head>
@@ -85,6 +84,7 @@
     border-radius:6px; background:var(--bg); color:var(--ink);
   }
   textarea{resize:vertical;min-height:60px;}
+  textarea.multi{min-height:38px;height:38px;line-height:1.35;}
   label.field-label{display:block;font-weight:700;font-size:12px;color:var(--grey1);text-transform:uppercase;letter-spacing:.03em;margin-bottom:5px;}
   .field{margin-bottom:16px;}
   .row{display:flex;gap:14px;flex-wrap:wrap;}
@@ -460,7 +460,7 @@
   var SIZE_OPTS = [["small","Small"],["medium","Medium"],["large","Large"]];
   var DEFAULT_GROUP_OPTS = [["brit","British"],["jap","Japanese"],["mmah","MMAH"],["asianSlices","Asian Slices"],["offcuts","Offcuts"],["chilean","Chilean"]];
 
-  var APP_VERSION = "5.7.1";
+  var APP_VERSION = "5.8";
 
   // The two channels shown on the landing page. Edit the wording here.
   var CHANNELS = [
@@ -824,6 +824,16 @@
     }catch(e){
       showToast("Backup failed: " + (e.message||e));
     }
+  };
+
+  // Manual PDF backup: opens every spec (all grades, drafts and archived) in the print view; the user then presses Print / Save as PDF.
+  window.exportPdfBackup = function(){
+    var list = (S.specs||[]).slice().sort(function(a,b){
+      return (specChannel(a)===specChannel(b) ? 0 : (specChannel(a)==="mmah" ? -1 : 1)) || (a.productName||"").localeCompare(b.productName||"");
+    });
+    if(!list.length){ showToast("No specs to back up."); return; }
+    S.bulkIds = list.map(function(s){ return s.id; }); S.view = "bulkprint"; S.menuOpen = false; render(); window.scrollTo(0,0);
+    showToast(list.length + " specs ready. Press \u201cPrint / Save as PDF\u201d, then choose Save as PDF.");
   };
 
   // ---------- helpers ----------
@@ -2640,7 +2650,8 @@
   function fieldText(name,label,val,required,type,placeholder){
     var err = S.formErrors && S.formErrors[name];
     return '<div class="field'+(err?' has-error':'')+'" id="fld-'+name+'"><label class="field-label">'+esc(label)+(required?' *':'')+'</label>'
-      + '<input type="'+(type||"text")+'" data-f="'+name+'" value="'+esc(val||"")+'"'+(placeholder?' placeholder="'+esc(placeholder)+'"':'')+'>'
+      + ((type && type!=="text") || /Sku2?$/.test(name) ? '<input type="'+(type||"text")+'" data-f="'+name+'" value="'+esc(val||"")+'"'+(placeholder?' placeholder="'+esc(placeholder)+'"':'')+'>'
+        : '<textarea class="multi" rows="1" data-f="'+name+'"'+(placeholder?' placeholder="'+esc(placeholder)+'"':'')+'>'+esc(val||"")+'</textarea>')
       + (required ? '<div class="field-err">Required</div>' : '')
       + '</div>';
   }
@@ -2757,7 +2768,7 @@
         + '<input type="number" data-f="altCutMinG" aria-label="Minimum weight in grams" placeholder="350" value="'+esc(f.altCutMinG||"")+'"><span>g, cut</span>'
         + '<select aria-label="Spec to cut instead" onchange="setAltCutSpec(this.value)">'+furtherOutputOptionsHtml({specId:f.altCutSpecId||""}, "mmah").replace("link to a spec (optional)","choose the steak spec")+'</select>'
         + '<span>instead.</span>'
-        + '<input type="text" data-f="altCutNote" style="flex:1;min-width:220px" aria-label="Extra note" placeholder="Optional note, e.g. keep the end piece for the 250g" value="'+esc(f.altCutNote||"")+'"></div>';
+        + '<textarea class="multi" rows="1" data-f="altCutNote" style="flex:1;min-width:220px" aria-label="Extra note" placeholder="Optional note, e.g. keep the end piece for the 250g">'+esc(f.altCutNote||"")+'</textarea></div>';
     }
     return out + '</div>';
   }
@@ -3005,7 +3016,7 @@
   window.setVariant = function(i, k, el){ var v = el.value; if(k==="outputSku"||k==="inputSku"){ var c = stripSpaces(v); if(c!==v){ el.value = c; v = c; } } S.form.variants[i][k] = v; };
   function variantsField(f){
     var vs = f.variants||[];
-    function inp(i,k,label,v){ return '<div class="field" style="flex:1;min-width:150px"><label class="field-label">'+label+'</label><input type="text" value="'+esc(v||"")+'" oninput="setVariant('+i+',\''+k+'\',this)"></div>'; }
+    function inp(i,k,label,v){ return '<div class="field" style="flex:1;min-width:150px"><label class="field-label">'+label+'</label>'+(/Sku$/.test(k) ? '<input type="text" value="'+esc(v||"")+'" oninput="setVariant('+i+',\''+k+'\',this)">' : '<textarea class="multi" rows="1" oninput="setVariant('+i+',\''+k+'\',this)">'+esc(v||"")+'</textarea>')+'</div>'; }
     return '<div class="field" id="fld-variants"><label class="field-label">Grades</label>'
       + (vs.length ? fieldText("variantLabel","First grade (for the SKUs above)",f.variantLabel) : '')
       + vs.map(function(v,i){
@@ -3271,7 +3282,7 @@
         });
       return links.length ? (hasNote ? ' &middot; ' : ' &mdash; ') + links.join(", ") : "";
     }
-    out += '<table class="ss-table"><tr><td class="lbl">Output SKU</td><td>'+esc(s.outputSku||"\u2014")+(s.outputSageDesc?' <span style="color:#606060">&mdash; '+esc(s.outputSageDesc)+'</span>':'')+'</td></tr>'
+    out += '<table class="ss-table"><tr><td class="lbl">Output SKU</td><td>'+esc(s.outputSku||"\u2014")+(s.outputSageDesc?' <span style="color:#606060">&mdash; '+nl2br(s.outputSageDesc)+'</span>':'')+'</td></tr>'
       + '<tr><td class="lbl">Input SKU</td><td>'+esc(s.inputSku||"\u2014")+(s.inputSageDesc?' <span style="color:#606060">&mdash; '+esc(s.inputSageDesc)+'</span>':'')+'</td></tr>'
       + (furtherOut.length ? '<tr><td class="lbl">Further Output(s)</td><td>'+furtherOut.map(furtherOutHtml).join("<br>")+'</td></tr>' : '')
       + (mainProducts.length ? '<tr><td class="lbl">Main product'+(mainProducts.length>1?'s':'')+'</td><td>'+mainProducts.map(function(x){
@@ -3291,10 +3302,10 @@
       + '</tr></table>';
     out += '<table class="ss-table">'
       + '<tr><td class="lbl">Input product condition</td><td>'+ssSelectedOnly(CONDITION_OPTS,s.inputCondition)+'</td></tr>'
-      + '<tr><td class="lbl">Fat cover on finished product</td><td><b>'+esc(s.fatCover||"\u2014")+'</b></td></tr>'
+      + '<tr><td class="lbl">Fat cover on finished product</td><td><b>'+nl2br(s.fatCover||"\u2014")+'</b></td></tr>'
       + '<tr><td class="lbl">Cutting machine</td><td>'+ssSelectedOnly(MACHINE_OPTS,s.cuttingMachine)+'</td></tr>'
       + '<tr><td class="lbl">Use of trim</td><td>'+ssSelectedOnly(TRIM_OPTS,s.trimUse)
-        + (s.trimUse==="repurpose" && s.trimRepurposeNote ? ' &mdash; <i>'+esc(s.trimRepurposeNote)+'</i>' : '')
+        + (s.trimUse==="repurpose" && s.trimRepurposeNote ? ' &mdash; <i>'+nl2br(s.trimRepurposeNote)+'</i>' : '')
         + trimLinkHtml(!!s.trimRepurposeNote)+'</td></tr>'
       + '<tr><td class="lbl">Cutting notes</td><td>'+nl2br(s.cuttingNotes||"\u2014")+'</td></tr>'
       + altCutPrintRow(s)
@@ -3302,18 +3313,18 @@
 
     out += '<div class="ss-bar">2 - PACKING INSTRUCTIONS</div>';
     out += '<table class="ss-table">'
-      + '<tr><td class="lbl">Packing preparation</td><td><b>'+esc(s.packingPrep||"\u2014")+'</b></td></tr>'
+      + '<tr><td class="lbl">Packing preparation</td><td><b>'+nl2br(s.packingPrep||"\u2014")+'</b></td></tr>'
       + '<tr><td class="lbl">Packaging</td><td>'+ssSelectedOnly(PACKAGING_OPTS,s.packagingType)
-        + (s.packagingNote ? ' &mdash; <i>'+esc(s.packagingNote)+'</i>' : '')+trayRulePrint(s)+'</td></tr>'
-      + '<tr><td class="lbl">Position in tray</td><td>'+esc(s.positionInTray||"\u2014")+'</td></tr>'
+        + (s.packagingNote ? ' &mdash; <i>'+nl2br(s.packagingNote)+'</i>' : '')+trayRulePrint(s)+'</td></tr>'
+      + '<tr><td class="lbl">Position in tray</td><td>'+nl2br(s.positionInTray||"\u2014")+'</td></tr>'
       + '<tr><td class="lbl">Label type \u2014 Cutting plant</td><td>'+ssSelectedOnly(LABEL_CP_OPTS,s.labelCuttingPlant)+'</td></tr>'
       + '<tr><td class="lbl">Label type \u2014 Warehouse</td><td>'+ssSelectedOnly(LABEL_WH_OPTS,s.labelWarehouse)+'</td></tr>'
       + '</table>';
 
     out += '<div class="ss-bar">3 - FINISHED PRODUCT DETAILS</div>';
     out += '<table class="ss-table"><tr><td class="lbl">Finished product state</td><td>'+ssSelectedOnly(FINISHED_OPTS,s.finishedState)+'</td></tr>'
-      + (s.frozenBestBefore ? '<tr><td class="lbl">Frozen best before</td><td>'+esc(s.frozenBestBefore)+'</td></tr>' : '')
-      + (s.thawedProduct ? '<tr><td class="lbl">Thawed product</td><td>'+esc(s.thawedProduct)+'</td></tr>' : '')
+      + (s.frozenBestBefore ? '<tr><td class="lbl">Frozen best before</td><td>'+nl2br(s.frozenBestBefore)+'</td></tr>' : '')
+      + (s.thawedProduct ? '<tr><td class="lbl">Thawed product</td><td>'+nl2br(s.thawedProduct)+'</td></tr>' : '')
       + '</table>';
 
     if(s.customNotes){
@@ -3394,7 +3405,7 @@
       var skuHtml = sku ? '<b>' + (linked ? '<span class="ss-link" data-action="print" data-id="'+esc(linked.id)+'" title="Open this spec">'+esc(sku)+'</span>' : esc(sku)) + '</b>' : '';
       return '<tr><td class="lbl">Trim</td><td>'+skuHtml+(sku && txt ? ' \u2014 ' : '')+nl2br(txt)+'</td></tr>';
     }
-    function skuLine(sku, desc){ return '<b>'+esc(sku||"\u2014")+'</b>' + (desc ? ' \u2014 '+esc(desc) : ''); }
+    function skuLine(sku, desc){ return '<b>'+esc(sku||"\u2014")+'</b>' + (desc ? ' \u2014 '+nl2br(desc) : ''); }
     var outs = skuLine(s.outputSku, s.outputSageDesc);
     if(s.outputSku2 || s.outputSageDesc2) outs += '<br><span class="ss-andor">and/or</span><br>' + skuLine(s.outputSku2, s.outputSageDesc2);
 
@@ -3422,17 +3433,17 @@
       + '</tr></table>';
     out += '<table class="ss-table">'
       + '<tr><td class="lbl">Input product condition</td><td>'+ssSelectedOnly(CONDITION_OPTS,s.inputCondition)+'</td></tr>'
-      + '<tr><td class="lbl">Fat cover on finished product</td><td><b>'+esc(s.fatCover||"\u2014")+'</b></td></tr>'
+      + '<tr><td class="lbl">Fat cover on finished product</td><td><b>'+nl2br(s.fatCover||"\u2014")+'</b></td></tr>'
       + '<tr><td class="lbl">Cutting machine</td><td>'+ssSelectedOnly(MACHINE_OPTS,s.cuttingMachine)+'</td></tr>'
-      + (s.weightRecordingNote ? '<tr><td class="lbl">Weight recording</td><td>'+esc(s.weightRecordingNote)+'</td></tr>' : '')
+      + (s.weightRecordingNote ? '<tr><td class="lbl">Weight recording</td><td>'+nl2br(s.weightRecordingNote)+'</td></tr>' : '')
       + '</table>';
 
     out += '<div class="ss-bar">2 - PACKING INSTRUCTIONS</div>';
-    var secondary = (s.secondaryPack === "other" && s.secondaryPackNote) ? '<b>'+esc(s.secondaryPackNote)+'</b>' : ssSelectedOnly(RT_SECONDARY_OPTS, s.secondaryPack);
+    var secondary = (s.secondaryPack === "other" && s.secondaryPackNote) ? '<b>'+nl2br(s.secondaryPackNote)+'</b>' : ssSelectedOnly(RT_SECONDARY_OPTS, s.secondaryPack);
     out += '<table class="ss-table">'
       + '<tr><td class="lbl">Packaging</td><td>'+ssSelectedOnly(PACKAGING_OPTS,s.packagingType)+trayRulePrint(s)+'</td></tr>'
-      + '<tr><td class="lbl">Position in tray</td><td>'+esc(s.positionInTray||"\u2014")+'</td></tr>'
-      + '<tr><td class="lbl">Packing preparation</td><td>'+esc(s.packingPrep||"\u2014")+'</td></tr>'
+      + '<tr><td class="lbl">Position in tray</td><td>'+nl2br(s.positionInTray||"\u2014")+'</td></tr>'
+      + '<tr><td class="lbl">Packing preparation</td><td>'+nl2br(s.packingPrep||"\u2014")+'</td></tr>'
       + '<tr><td class="lbl">Label type - Cutting plant</td><td>'+ssSelectedOnly(RT_LABEL_CP_OPTS,s.labelCuttingPlant)+'</td></tr>'
       + '<tr><td class="lbl">Secondary Packaging - Warehouse</td><td>'+secondary+'</td></tr>'
       + '<tr><td class="lbl">Label type - Warehouse</td><td>'+ssSelectedOnly(RT_LABEL_WH_OPTS,s.labelWarehouse)+'</td></tr>'
@@ -3472,7 +3483,7 @@
     var admin = can("admin"), out = '<div class="menu-pop" role="menu">';
     if(admin){
       out += item("👥 People &amp; permissions","goPeople") + item("🛡 Login log","goLoginLog") + item("📋 Activity log","goActivity")
-        + item("📈 Production data","goProductions") + item("🛍 Shopify check","goShopify") + item("⬇ Export backup","exportBackup");
+        + item("📈 Production data","goProductions") + item("🛍 Shopify check","goShopify") + item("⬇ Export backup","exportBackup") + item("📄 Backup all as PDF","exportPdfBackup");
     }
     if(can("delete") || admin) out += item("🗑 Recently deleted","goBin");
     out += (admin || can("delete") ? '<div class="menu-sep"></div>' : '') + item("🔑 Change password","openChangePw") + item("Log out","doLogout") + '</div>';
