@@ -147,6 +147,8 @@
   .recent-sku{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;}
   .recent-date{text-align:right;}
   @media (max-width:720px){ .recent-row{grid-template-columns:1fr;gap:4px;} .recent-date{text-align:left;} }
+  .chan-badge.clk{cursor:pointer;}
+  .chan-badge.clk:hover{filter:brightness(1.12);text-decoration:underline;}
   .chan-badge.retail{background:var(--ink);}
   .chan-badge.mmah{background:#ba5c08;}
   .chan-badge{display:inline-block;background:var(--ink);color:#fff;border-radius:6px;padding:3px 9px;font-size:11px;font-weight:800;letter-spacing:.04em;margin-right:4px;text-transform:uppercase;}
@@ -186,7 +188,7 @@
   .bulk-bar .btn-sm{background:#fff;color:#1c1c1c;}
   .chg{font-size:12.5px;color:#444;margin-top:4px;}
   .chg summary{cursor:pointer;color:#7a1f1f;}
-  .ss-tray{font-size:11px;color:#606060;margin-top:2px;}
+  .ss-tray{font-size:11px;color:#202020;margin-top:3px;}
   @media screen and (max-width:720px){ .var-tabs{overflow-x:auto;flex-wrap:nowrap;-webkit-overflow-scrolling:touch;} .var-tabs .tab{white-space:nowrap;} .spec-sheet{overflow-x:auto;} }
   .stale-flag{font-size:10px;font-weight:700;color:#946200;background:#fbe9c6;padding:2px 6px;border-radius:4px;vertical-align:middle;}
   .groups-dropdown{position:absolute;top:100%;right:0;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px;box-shadow:0 6px 20px rgba(0,0,0,.18);z-index:60;min-width:190px;display:flex;flex-direction:column;gap:2px;margin-top:4px;}
@@ -460,7 +462,7 @@
   var SIZE_OPTS = [["small","Small"],["medium","Medium"],["large","Large"]];
   var DEFAULT_GROUP_OPTS = [["brit","British"],["jap","Japanese"],["mmah","MMAH"],["asianSlices","Asian Slices"],["offcuts","Offcuts"],["chilean","Chilean"]];
 
-  var APP_VERSION = "5.8";
+  var APP_VERSION = "5.8.1";
 
   // The two channels shown on the landing page. Edit the wording here.
   var CHANNELS = [
@@ -504,7 +506,7 @@
       minWeight:"", toleranceNote:RT_DEFAULTS.toleranceNote,
       avgWeightMin:"", avgWeightNote:RT_DEFAULTS.avgWeightNote, targetWeight:"", maxWeight:"",
       inputCondition:"", fatCover:"", cuttingMachine:"", weightRecordingNote:RT_DEFAULTS.weightRecordingNote,
-      packagingType:"", positionInTray:RT_DEFAULTS.positionInTray, packingPrep:RT_DEFAULTS.packingPrep,
+      packagingType:"", packagingNote:"", positionInTray:RT_DEFAULTS.positionInTray, packingPrep:RT_DEFAULTS.packingPrep,
       labelCuttingPlant:"", secondaryPack:"", secondaryPackNote:"", labelWarehouse:"", scalesLabelExists:false, unitOfSale:"unit",
       finishedState:"",
       referenceImages:[], imageDisplaySize:"large", imageLayout3:"row",
@@ -566,7 +568,7 @@
     retail: {
       textFields: ["productName","inputSku","inputSageDesc","outputSku","outputSageDesc","outputSku2","outputSageDesc2","trimSku","trimText","issuedDate",
         "cuttingNotes","minWeight","toleranceNote","avgWeightMin","avgWeightNote","targetWeight","maxWeight",
-        "fatCover","weightRecordingNote","positionInTray","packingPrep","secondaryPackNote"],
+        "fatCover","weightRecordingNote","positionInTray","packingPrep","secondaryPackNote","packagingNote"],
       requiredTicks: [
         ["inputCondition","Input product condition"],
         ["cuttingMachine","Cutting machine"],
@@ -848,7 +850,7 @@
     return '<div class="chk-group">' + opts.map(function(o){
       var on = (o[0]===val);
       var cls = "chk-opt" + (on?" sel":"");
-      var clickAttr = editable ? ' onclick="setField(\''+name+'\',\''+o[0]+'\')"' : '';
+      var clickAttr = editable ? ' onclick="pickField(\''+name+'\',\''+o[0]+'\')"' : '';
       return '<div class="'+cls+'"'+clickAttr+'><span class="box">'+(on?"\u2612":"\u2610")+'</span><span>'+esc(o[1])+'</span></div>';
     }).join("") + "</div>";
   }
@@ -1169,6 +1171,7 @@
     }
   }
 
+  window.pickField = function(name, val){ setField(name, S.form[name]===val ? "" : val); };   // click a ticked option again to clear it
   window.setField = function(name, val){
     S.form[name]=val;
     if(S.formErrors) delete S.formErrors[name];
@@ -1896,7 +1899,7 @@
   function channelShort(key){ var c = CHANNELS.filter(function(x){return x.key===key;})[0]; return c ? c.short : key; }
   function channelBadgesHtml(spec){
     var ch = specChannel(spec);
-    return '<span class="chan-badge '+ch+'">'+esc(channelShort(ch))+'</span>';
+    return '<span class="chan-badge clk '+ch+'" onclick="goChannel(\''+ch+'\',event)" title="Open the '+esc(channelName(ch))+' library">'+esc(channelShort(ch))+'</span>';
   }
   // manual tags + automatic ones. MMAH: by SKU / name as before. Retail: any group whose name appears in the product name.
   function effectiveGroups(spec){
@@ -2071,7 +2074,7 @@
   function formTopbar(f){
     var ch = specChannel(f);
     return '<div class="topbar" style="margin-top:-8px;margin-bottom:14px;">'
-      + '<h2 style="margin:0;font-size:17px;">'+(S.formId?"Edit":"New")+' <span class="chan-badge '+ch+'" style="font-size:12px;vertical-align:middle">'+esc(channelShort(ch))+'</span> spec sheet</h2>'
+      + '<h2 style="margin:0;font-size:17px;">'+(S.formId?"Edit":"New")+' <span class="chan-badge clk '+ch+'" onclick="goChannel(\''+ch+'\',event)" title="Open the library" style="font-size:12px;vertical-align:middle">'+esc(channelShort(ch))+'</span> spec sheet</h2>'
       + '<div class="nav">'
       + '<span style="position:relative;display:inline-block">'
       + '<button class="btn-ghost btn-sm" onclick="toggleGroupsDropdown()">\ud83c\udff7 Groups ('+(f.groups||[]).length+') \u25be</button>'
@@ -2188,7 +2191,7 @@
     out += '<div class="section-bar">2 - PACKING INSTRUCTIONS</div><div class="section-body">';
     out += fieldText("packingPrep","Packing preparation",f.packingPrep,false,"text","e.g. Skinpack, Vacpack");
     out += tickField("packagingType","Packaging", checkGroupHTML(PACKAGING_OPTS, f.packagingType, true, "packagingType") + TRAY_NOTE_HTML
-      + '<div style="margin-top:8px">'+fieldText("packagingNote","Bag size / other note (if applicable)",f.packagingNote)+'</div>');
+      + '<div style="margin-top:8px">'+fieldText("packagingNote",f.packagingType==="other" ? "Other packaging \u2014 please give details" : "Bag size / other note (if applicable)",f.packagingNote,false,"text",f.packagingType==="other" ? "Describe the packaging used" : "")+'</div>');
     out += fieldText("positionInTray","Position in tray",f.positionInTray);
     out += tickField("labelCuttingPlant","Label type \u2014 Cutting plant", checkGroupHTML(LABEL_CP_OPTS, f.labelCuttingPlant, true, "labelCuttingPlant"));
     out += boolField("scalesLabelExists","Scales label (for internal reference)","Yes, exists on scales");
@@ -2280,7 +2283,8 @@
     out += '</div>';
 
     out += '<div class="section-bar">2 - PACKING INSTRUCTIONS</div><div class="section-body">';
-    out += tickField("packagingType","Packaging", checkGroupHTML(PACKAGING_OPTS, f.packagingType, true, "packagingType") + TRAY_NOTE_HTML);
+    out += tickField("packagingType","Packaging", checkGroupHTML(PACKAGING_OPTS, f.packagingType, true, "packagingType") + TRAY_NOTE_HTML
+      + (f.packagingType==="other" ? '<div style="margin-top:8px">'+fieldText("packagingNote","Other packaging \u2014 please give details",f.packagingNote,false,"text","Describe the packaging used")+'</div>' : ''));
     out += fieldText("positionInTray","Position in tray",f.positionInTray);
     out += fieldText("packingPrep","Packing preparation",f.packingPrep,false,"text","e.g. Skinpack, Vacpack");
     out += tickField("labelCuttingPlant","Label type \u2014 Cutting plant", checkGroupHTML(RT_LABEL_CP_OPTS, f.labelCuttingPlant, true, "labelCuttingPlant"));
@@ -3192,7 +3196,7 @@
       + (can("edit") ? '<button class="btn-sm" data-action="edit" data-id="'+esc(sp.id)+'">Edit</button>' : '')
       + '<button class="btn-primary btn-sm" onclick="doPrint()">Print / Save as PDF</button>'
       + '</div></div>'
-      + '<div class="tabs"><span class="chan-badge '+specChannel(sp)+'" style="margin-right:10px;align-self:center">'+esc(channelShort(specChannel(sp)))+'</span>'
+      + '<div class="tabs"><span class="chan-badge clk '+specChannel(sp)+'" onclick="goChannel(\''+specChannel(sp)+'\',event)" title="Open the library" style="margin-right:10px;align-self:center">'+esc(channelShort(specChannel(sp)))+'</span>'
       + '<button class="tab'+(tab==="sheet"?' active':'')+'" data-action="printTab" data-tab="sheet">Sheet</button>'
       + '<button class="tab'+(tab==="sage"?' active':'')+'" data-action="printTab" data-tab="sage">Copy Sage M-Lines</button>'
       + '<button class="tab'+(tab==="history"?' active':'')+'" data-action="printTab" data-tab="history">History'+(hist.length?' ('+hist.length+')':'')+'</button>'
@@ -3244,7 +3248,7 @@
   function renderVersionView(){
     var s = S.versionSnapshot, m = S.versionMeta || {};
     var out = '<div class="topbar" style="margin-top:-8px;">'
-      + '<h2 style="margin:0;font-size:17px;">'+esc(s.productName||"")+' <span class="chan-badge '+specChannel(s)+'" style="font-size:12px;vertical-align:middle">'+esc(channelShort(specChannel(s)))+'</span> <span class="note">(previous version)</span></h2>'
+      + '<h2 style="margin:0;font-size:17px;">'+esc(s.productName||"")+' <span class="chan-badge clk '+specChannel(s)+'" onclick="goChannel(\''+specChannel(s)+'\',event)" title="Open the library" style="font-size:12px;vertical-align:middle">'+esc(channelShort(specChannel(s)))+'</span> <span class="note">(previous version)</span></h2>'
       + '<div class="nav"><button class="btn-ghost btn-sm" onclick="S.versionSnapshot=null; S.view=\'print\'; S.printTab=\'history\'; render(); window.scrollTo(0,0);">Back to history</button></div></div>'
       + '<div class="banner">Read-only copy of the sheet as it was before '+esc(m.by||"someone")+'\u2019s change on '+fmtDate(m.at)+'. It can\u2019t be edited or printed.</div>'
       + '<div class="card" style="background:var(--panel)">'
@@ -3441,7 +3445,7 @@
     out += '<div class="ss-bar">2 - PACKING INSTRUCTIONS</div>';
     var secondary = (s.secondaryPack === "other" && s.secondaryPackNote) ? '<b>'+nl2br(s.secondaryPackNote)+'</b>' : ssSelectedOnly(RT_SECONDARY_OPTS, s.secondaryPack);
     out += '<table class="ss-table">'
-      + '<tr><td class="lbl">Packaging</td><td>'+ssSelectedOnly(PACKAGING_OPTS,s.packagingType)+trayRulePrint(s)+'</td></tr>'
+      + '<tr><td class="lbl">Packaging</td><td>'+ssSelectedOnly(PACKAGING_OPTS,s.packagingType)+(s.packagingType==="other" && s.packagingNote ? ' &mdash; <i>'+nl2br(s.packagingNote)+'</i>' : '')+trayRulePrint(s)+'</td></tr>'
       + '<tr><td class="lbl">Position in tray</td><td>'+nl2br(s.positionInTray||"\u2014")+'</td></tr>'
       + '<tr><td class="lbl">Packing preparation</td><td>'+nl2br(s.packingPrep||"\u2014")+'</td></tr>'
       + '<tr><td class="lbl">Label type - Cutting plant</td><td>'+ssSelectedOnly(RT_LABEL_CP_OPTS,s.labelCuttingPlant)+'</td></tr>'
@@ -3462,6 +3466,10 @@
 
   // navigation that could lose typed-in work goes through tryLeave() (asks first if there are unsaved changes)
   window.goLibrary=function(){ tryLeave(goLibrary); };
+  window.goChannel=function(ch, ev){
+    if(ev){ ev.stopPropagation(); ev.preventDefault(); }
+    tryLeave(function(){ S.channel = ch; S.lastChannel = ch; try{ localStorage.setItem("mmah_last_channel", ch); }catch(e){} S.menuOpen = false; goLibrary(); window.scrollTo(0,0); });
+  };
   window.goNew=function(){ tryLeave(goNew); };
   window.goImport=function(){ tryLeave(goImport); };
   window.goHome=function(){ tryLeave(goHome); };
@@ -3469,10 +3477,10 @@
 
   // ================= v5.7 additions =================
   function ml(s){ return nl2br(s); }
-  var TRAY_NOTE_HTML = '<p class="note" style="margin:8px 0 0"><b>Tray rule:</b> steak 4cm or thicker → deep tray. Under 4cm → shallow tray.</p>';
+  var TRAY_NOTE_HTML = '<p class="note" style="margin:8px 0 0"><b>Reminder (also printed on the sheet):</b> steak 4cm or thicker \u2192 use deep tray. Under 4cm \u2192 use shallow tray.</p>';
   function trayRulePrint(s){
-    if(["blackDeep","blackShallow","transparentDeep","transparentShallow"].indexOf(s.packagingType) < 0) return "";
-    return '<div class="ss-tray">Tray: 4cm+ thick = deep · under 4cm = shallow</div>';
+    if(["vacuumTransparent","vacuumGold"].indexOf(s.packagingType) >= 0) return "";
+    return '<div class="ss-tray"><b>Steak 4cm or thicker \u2192 use deep tray. Under 4cm \u2192 use shallow tray.</b></div>';
   }
 
   // ---- header menu ----
